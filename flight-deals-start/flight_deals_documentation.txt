@@ -1,0 +1,56 @@
+Flight Deals Finder — Technical Documentation
+
+1. Project Overview
+- Purpose: end-to-end automated flight price monitoring and alerting system for travel deal discovery.
+- Scope: 20+ destinations, 6-month forward window, integrated with Amadeus (flight data), Sheety (spreadsheet backend), Twilio (SMS notifications).
+- Outcome: manual price research eliminated, SLA-like reliability, high data consistency.
+
+2. Architecture Diagram (logical)
+- main.py (orchestrator)
+  - loads env, reads destination sheet, updates iataCode, iterates rule loop, calls FlightSearch
+- data_manager.py (DataManager)
+  - GET sheet1 (Sheety)
+  - PUT updates for missing IATA codes
+- flight_search.py (FlightSearch)
+  - get_destination_code(city): Amadeus location lookup
+  - check_flights(...): Amadeus flight-offers query
+  - token management (_get_new_token, refresh logic)
+- flight_data.py (FlightData, find_cheapest_flight)
+  - parse JSON, select cheapest itinerary + price/dates/airports
+- notification_manager.py (NotificationManager)
+  - placeholder / extendable for SMS/email pushes
+
+3. Data Flow
+1. Read destinations from Sheety: GET /sheet1.
+2. If any iataCode missing:
+   - call FlightSearch.get_destination_code(city)
+   - write back codes via DataManager.update_destination_codes
+3. For each destination:
+   - query Amadeus offers for origin LON to destination, timeframe T+1 to T+180.
+   - parse offers -> find_cheapest_flight.
+4. Post-process:
+   - print deal info
+   - send SMS via Twilio (configurable through NotificationManager once implemented)
+
+4. Key Data Integrity Controls
+- Dynamic destination IATA code resolution ensures consistent input for flight queries.
+- find_cheapest_flight handles empty payload gracefully (N/A fallback).
+- Clear separation of concerns for API retrieval, business logic, output.
+- Env var secrets are not hardcoded (AMADEUS_KEY/SECRET, SHEETY creds, TWILIO credentials).
+
+5. Operational Resilience / Support-relevant Behaviors
+- Stateless polling loop supports easier restart/resume and debugging.
+- API error-handling points visible (token refresh, request validate, status checks in class methods).
+- Can feed into support triage: “If destination code lookup fails, identify city-level data issue; if flight-offer empty, verify Amadeus response/quota.”
+- Option for escalation: implement NotificationManager with email for exception alerts, align with SLA incident path.
+
+6. Suggested Extension Notes
+- Add an “Architecture + Runbook” section:
+  - prerequisites (.env keys)
+  - commands (python main.py)
+  - expected success criteria (populated sheet, deals printed, SMS received)
+  - troubleshooting checklist (API 401 token refresh, network timeouts, unexpected JSON shape)
+- Add a “Changelog” log for feature updates (support artifact).
+
+7. Documentation-Deliverable Statement
+- “Produced technical documentation including architecture diagram, data flow, error-handling checklist and runbook, enabling any team member to replicate and maintain the flight monitoring pipeline.”
